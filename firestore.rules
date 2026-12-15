@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function ok() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && !('off' in me() && me().off == true); }
+    function mgr() { return ok() && me().role == 'manager'; }
+    function only(k) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k); }
+
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || mgr());
+      allow create: if mgr() || (request.auth != null && request.auth.uid == uid
+                      && !exists(/databases/$(database)/documents/meta/init)
+                      && request.resource.data.role == 'manager');
+      allow update: if mgr();
+      allow delete: if false;
+    }
+    match /meta/{d} {
+      allow read: if true;
+      allow create: if request.auth != null && !exists(/databases/$(database)/documents/meta/init);
+    }
+    match /devices/{id} {
+      allow read: if ok();
+      allow create, delete: if mgr();
+      allow update: if mgr() || (ok() && only(['s']));
+    }
+    match /menu/{id} {
+      allow read: if ok();
+      allow create, delete: if mgr();
+      allow update: if mgr() || (ok() && only(['q']));
+    }
+    match /inv/{id} {
+      allow read: if ok();
+      allow create: if ok();
+      allow delete: if mgr();
+      allow update: if false;
+    }
+    match /bk/{id} { allow read, write: if ok(); }
+    match /cfg/{d} { allow read: if ok(); allow write: if mgr(); }
+  }
+}
