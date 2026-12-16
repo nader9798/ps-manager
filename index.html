@@ -107,9 +107,9 @@ function card(d){
  if(!s)return h+'<button class="btn g w" onclick="startSheet('+d.id+')">▶ بدء الجلسة</button></div>';
  h+='<div class="box"><div class="row"><span class="pill">'+s.ty+'</span><small>'+rate(d,s)+' '+S.cur+'/ساعة</small></div><div class="tm" id="tm'+d.id+'"></div><div class="lbl">'+(s.m=='t'?'وقت محدد (المتبقي)':'وقت مفتوح')+(s.pa?' - متوقف مؤقتاً':'')+'</div>';
  h+='<div class="row"><span>تكلفة الجلسة:</span><b class="g" id="cs'+d.id+'"></b></div>';
- s.o.forEach(function(o){h+='<div class="row"><small>'+esc(o.n)+' × '+o.q+'</small><small>'+f2(o.p*o.q)+'</small></div>'});
+ s.o.forEach(function(o,k){h+='<div class="row"><small>'+esc(o.n)+' × '+o.q+'</small><span><small>'+f2(o.p*o.q)+'</small> <button class="ib" onclick="ordDec('+d.id+','+k+')">➖</button><button class="ib" onclick="ordDel('+d.id+','+k+')">🗑️</button></span></div>'});
  if(s.dv)h+='<div class="row"><span>خصم '+(s.dt=='p'?s.dv+'%':s.dv+' '+S.cur)+'</span><b class="g" id="ds'+d.id+'"></b></div>';h+='<div class="row big"><span>الإجمالي:</span><b class="g" id="tt'+d.id+'"></b></div></div>';
- h+='<div class="grid"><button class="btn r" onclick="cf(\'إنهاء الجلسة؟\',\'endS('+d.id+')\')">⏹ إنهاء الجلسة</button><button class="btn y" onclick="pause('+d.id+')">'+(s.pa?'▶ استئناف':'⏸ إيقاف مؤقت')+'</button><button class="btn o" onclick="ordSheet('+d.id+')">🍔 إضافة طلبات</button><button class="btn ol" onclick="swSheet('+d.id+')">⇄ تغيير النوع</button></div>'+(IM()?'<button class="btn ol w" onclick="dcSheet('+d.id+')">🏷️ خصم (مالي أو نسبة مئوية)</button>':'')+'<button class="btn ol w" onclick="mvSheet('+d.id+')">نقل الجلسة لجهاز آخر</button></div>';
+ h+='<div class="grid"><button class="btn r" onclick="endSheet('+d.id+')">⏹ إنهاء الجلسة</button><button class="btn y" onclick="pause('+d.id+')">'+(s.pa?'▶ استئناف':'⏸ إيقاف مؤقت')+'</button><button class="btn o" onclick="ordSheet('+d.id+')">🍔 إضافة طلبات</button><button class="btn ol" onclick="swSheet('+d.id+')">⇄ تغيير النوع</button></div>'+(IM()?'<button class="btn ol w" onclick="dcSheet('+d.id+')">🏷️ خصم (مالي أو نسبة مئوية)</button>':'')+'<button class="btn ol w" onclick="mvSheet('+d.id+')">نقل الجلسة لجهاز آخر</button></div>';
  return h;
 }
 function devSheet(id){
@@ -140,14 +140,24 @@ function pause(id){
  save();R();
 }
 function disc(s,sub){if(!s.dv)return 0;var v=s.dt=='p'?sub*Math.min(100,s.dv)/100:s.dv;return Math.min(sub,Math.max(0,v))}
-function dcSheet(id){var s=dv(id).s;T={id:id,dt:s.dt||'m'};drawDc()}
+function dcSheet(id,eb){var s=dv(id).s;T={id:id,dt:s.dt||'m',eb:eb};drawDc()}
 function dtp(x){T.dt=x?'p':'m';drawDc()}
 function drawDc(){var s=dv(T.id).s;sheet('<h3>خصم على الجلسة</h3><div class="grid"><div class="opt'+(T.dt=='m'?' s':'')+'" onclick="dtp(0)">💵 خصم مالي<br><small>مبلغ ثابت</small></div><div class="opt'+(T.dt=='p'?' s':'')+'" onclick="dtp(1)">٪ خصم بالمئة<br><small>نسبة من الإجمالي</small></div></div><input id="dvv" type="number" min="0" placeholder="'+(T.dt=='p'?'النسبة %':'المبلغ')+'" value="'+(s.dv||'')+'"><div class="grid"><button class="btn g" onclick="saveDc()">تطبيق</button><button class="btn r" onclick="clrDc()">إزالة الخصم</button></div>')}
-function saveDc(){var s=dv(T.id).s,v=+$('dvv').value;if(!(v>0))return toast('اكتب قيمة صحيحة');if(T.dt=='p'&&v>100)return toast('النسبة لا تزيد عن 100');s.dt=T.dt;s.dv=v;save();cl();R()}
-function clrDc(){var s=dv(T.id).s;delete s.dv;delete s.dt;save();cl();R()}
-function endS(id){
+function saveDc(){var s=dv(T.id).s,v=+$('dvv').value;if(!(v>0))return toast('اكتب قيمة صحيحة');if(T.dt=='p'&&v>100)return toast('النسبة لا تزيد عن 100');s.dt=T.dt;s.dv=v;save();cl();R();if(T.eb)endSheet(T.id)}
+function clrDc(){var s=dv(T.id).s;delete s.dv;delete s.dt;save();cl();R();if(T.eb)endSheet(T.id)}
+function mkInv(d,s,n){var e=el(s,n),c=cost(d,s,n),o=ord(s),dc=disc(s,c+o),sg=(s.sg||[]).slice(),m={single:{ms:0,c:0},multi:{ms:0,c:0}};sg.push({ty:s.ty,ms:e-s.se,c:(e-s.se)/3600000*rate(d,s)});sg.forEach(function(x){var k=m[x.ty];k.ms+=x.ms;k.c+=x.c});return {n:d.n+'-'+s.ty,dn:d.n,st:s.st,t:n,du:e,c:c,o:s.o,sm:m,dc:dc,dl:s.dv?(s.dt=='p'?s.dv+'%':String(s.dv)):'',tot:c+o-dc,by:(typeof ME!='undefined'&&ME)?ME.name:''}}
+function hm(t){var d=new Date(t),h=d.getHours(),a=h>=12?'PM':'AM';h=h%12||12;return pad(h)+':'+pad(d.getMinutes())+' '+a}
+function dmy(t){var d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' - '+hm(t)}
+function invTxt(i){var cu=S.cur,sm=i.sm,tys=sm?['single','multi'].filter(function(k){return sm[k].ms>0}):[],t='🎮 *PS Manager - فاتورة جلسة*\n━━━━━━━━━━━━━━━━━━━━\n🖥️ الجهاز: '+(i.dn||i.n)+'\n';t+='⚡ الخدمة: '+(tys.length>1?'single + multi':(tys[0]||i.n.split('-').pop()))+'\n';t+='🕒 البداية: '+hm(i.st||i.t-i.du)+'\n🏁 النهاية: '+hm(i.t)+'\n⏱️ المدة: '+fmt(i.du)+'\n';if(tys.length>1)tys.forEach(function(k){t+=(k=='single'?'👤':'👥')+' '+k+': '+fmt(sm[k].ms)+' = '+f2(sm[k].c)+' '+cu+'\n'});t+='💰 تكلفة الجلسة: '+f2(i.c)+' '+cu+'\n';if(i.o&&i.o.length){t+='🍽️ الطلبات:\n';i.o.forEach(function(o){t+='   • '+o.n+' × '+o.q+' = '+f2(o.p*o.q)+' '+cu+'\n'})}if(i.dc)t+='🏷️ خصم'+(String(i.dl).indexOf('%')>0?' '+i.dl:'')+': -'+f2(i.dc)+' '+cu+'\n';return t+'━━━━━━━━━━━━━━━━━━━━\n✅ *الإجمالي النهائي: '+f2(i.tot)+' '+cu+'*\n📅 التاريخ: '+dmy(i.t)+'\nشكراً لزيارتكم! 🎮✨'}
+function invDet(id){showInv(S.inv.find(function(x){return x.id==id}))}
+function showInv(i){sheet('<h3>الفاتورة</h3><pre style="white-space:pre-wrap;background:var(--c2);padding:12px;border-radius:14px;font-family:inherit;line-height:1.7;margin:0 0 10px">'+esc(invTxt(i))+'</pre><div class="grid"><button class="btn g" onclick="shareInv('+i.id+')">📤 مشاركة</button><button class="btn ol" onclick="cl()">إغلاق</button></div>')}
+function endSheet(id){var d=dv(id),i=mkInv(d,d.s,Date.now());sheet('<h3>إنهاء الجلسة؟</h3><pre style="white-space:pre-wrap;background:var(--c2);padding:12px;border-radius:14px;font-family:inherit;line-height:1.7;margin:0 0 10px">'+esc(invTxt(i))+'</pre>'+(IM()?'<button class="btn ol w" style="margin:0 0 10px" onclick="dcSheet('+id+',1)">🏷️ إضافة خصم</button>':'')+'<div class="grid"><button class="btn r" onclick="doEnd('+id+')">✅ تأكيد الإنهاء</button><button class="btn ol" onclick="cl()">رجوع للجلسة</button></div>')}
+function doEnd(id){var d=dv(id),i=mkInv(d,d.s,Date.now());i.id=nid();S.inv.push(i);d.s=null;save();R();showInv(i)}
+function ordDec(id,k){var s=dv(id).s,o=s.o[k],m=S.menu.find(function(x){return x.id==o.i});if(m)m.q++;o.q--;if(o.q<1)s.o.splice(k,1);save();R()}
+function ordDel(id,k){var s=dv(id).s,o=s.o[k],m=S.menu.find(function(x){return x.id==o.i});if(m)m.q+=o.q;s.o.splice(k,1);save();R()}
+function endS_old(id){
  var d=dv(id),s=d.s,n=Date.now(),c=cost(d,s,n),o=ord(s);
- var dc=disc(s,c+o);S.inv.push({id:nid(),n:d.n+'-'+s.ty,t:n,du:el(s,n),c:c,o:s.o,by:ME.name,dc:dc,dl:s.dv?(s.dt=='p'?s.dv+'%':String(s.dv)):'',tot:c+o-dc});
+ var dc=disc(s,c+o);S.inv.push({id:nid(),n:d.n+'-'+s.ty,t:n,du:el(s,n),c:c,o:s.o,dc:dc,dl:s.dv?(s.dt=='p'?s.dv+'%':String(s.dv)):'',tot:c+o-dc});
  d.s=null;save();R();toast('تم حفظ الفاتورة: '+f2(c+o-dc)+' '+S.cur);
 }
 function swSheet(id){
@@ -156,7 +166,7 @@ function swSheet(id){
 }
 function doSw(id){
  var d=dv(id),s=d.s,n=Date.now(),e=el(s,n);
- s.acc=cost(d,s,n);s.se=e;s.ty=s.ty=='single'?'multi':'single';
+ s.acc=cost(d,s,n);(s.sg=s.sg||[]).push({ty:s.ty,ms:e-s.se,c:(e-s.se)/3600000*rate(d,s)});s.se=e;s.ty=s.ty=='single'?'multi':'single';
  save();cl();R();
 }
 function mvSheet(id){
@@ -226,12 +236,12 @@ function vInv(){
  var l=S.inv.slice().reverse();
  return '<div class="top"><h2>الفواتير المكتملة</h2></div><div class="chips"><span class="g">إجمالي اليوم: '+f2(tt)+' '+S.cur+'</span></div>'+(l.length?l.map(function(i){return '<div class="card"><div class="row"><b>🎮 '+esc(i.n)+'</b>'+(IM()?'<button class="ib" onclick="cf(\'حذف الفاتورة؟\',\'delInv('+i.id+')\')">🗑️</button>':'')+'</div><div class="row"><small>المدة: '+fmt(i.du)+(i.by?' · '+esc(i.by):'')+'</small><small>'+new Date(i.t).toLocaleString('ar-EG')+'</small></div><div class="row"><span>تكلفة الجلسة:</span><b>'+f2(i.c)+' '+S.cur+'</b></div><div class="row big"><span>الإجمالي:</span><b class="g">'+f2(i.tot)+' '+S.cur+'</b></div><button class="btn ol w" onclick="invDet('+i.id+')">عرض التفاصيل</button></div>'}).join(''):'<div class="card empty">لا توجد فواتير بعد</div>');
 }
-function invDet(id){
+function invDet_old(id){
  var i=S.inv.find(function(x){return x.id==id}),h='<h3>'+esc(i.n)+'</h3><div class="row"><span>المدة</span><b>'+fmt(i.du)+'</b></div><div class="row"><span>تكلفة الجلسة</span><b>'+f2(i.c)+'</b></div>';
  i.o.forEach(function(o){h+='<div class="row"><span>'+esc(o.n)+' × '+o.q+'</span><b>'+f2(o.p*o.q)+'</b></div>'});
  if(i.dc)h+='<div class="row"><span>خصم '+i.dl+(String(i.dl).indexOf('%')<0?' '+S.cur:'')+'</span><b>-'+f2(i.dc)+'</b></div>';sheet(h+'<div class="row big"><span>الإجمالي</span><b class="g">'+f2(i.tot)+' '+S.cur+'</b></div><div class="grid"><button class="btn g" onclick="shareInv('+id+')">📤 مشاركة</button><button class="btn ol" onclick="cl()">إغلاق</button></div><small>للطباعة: استخدم Export ← PDF من صفحة التطبيق وهذه الفاتورة مفتوحة</small>');
 }
-function invTxt(i){var t='PS Manager\n'+i.n+'\n'+new Date(i.t).toLocaleString('ar-EG')+'\nالمدة: '+fmt(i.du)+'\nتكلفة الجلسة: '+f2(i.c)+'\n';i.o.forEach(function(o){t+=o.n+' × '+o.q+': '+f2(o.p*o.q)+'\n'});if(i.dc)t+='خصم: -'+f2(i.dc)+'\n';return t+'الإجمالي: '+f2(i.tot)+' '+S.cur}
+function invTxt_old(i){var t='PS Manager\n'+i.n+'\n'+new Date(i.t).toLocaleString('ar-EG')+'\nالمدة: '+fmt(i.du)+'\nتكلفة الجلسة: '+f2(i.c)+'\n';i.o.forEach(function(o){t+=o.n+' × '+o.q+': '+f2(o.p*o.q)+'\n'});if(i.dc)t+='خصم: -'+f2(i.dc)+'\n';return t+'الإجمالي: '+f2(i.tot)+' '+S.cur}
 function shareInv(id){var t=invTxt(S.inv.find(function(x){return x.id==id}));try{if(navigator.share){navigator.share({text:t}).catch(function(){});return}}catch(e){}try{navigator.clipboard.writeText(t);toast('تم نسخ الفاتورة')}catch(e){toast('تعذرت المشاركة')}}
 function delInv(id){S.inv=S.inv.filter(function(x){return x.id!=id});save();R()}
 /* الإحصائيات */
